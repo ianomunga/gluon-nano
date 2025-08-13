@@ -1,0 +1,55 @@
+# Don't Copy The File, just copy the scripts from within it
+# and add them all to the bottom of the scripts for the page where the button of interest is
+# [!!!!] Refactor this entire file to match the payload logic in the triggerViaLambda.mjs file
+
+<!-- Supabase SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+
+<!-- Init Supabase -->
+<script>
+  const supabaseClient = supabase.createClient(
+    'https://plxdnhrdiqqaiyiljzfm.supabase.co',
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBseGRuaHJkaXFxYWl5aWxqemZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTM5NDg2ODAsImV4cCI6MjA2OTUyNDY4MH0.3WzHgqG85ajp3Lx4UEoT5MnQlOno400GXohT6HSdhv0'
+  );
+</script>
+
+<!-- Trigger Lambda from Webflow button -->
+<script type="module">
+  const button = document.getElementById('get-compute-btn');
+
+  button?.addEventListener('click', async () => {
+    try {
+      // Get currently logged-in user
+      const { data: { user }, error } = await supabaseClient.auth.getUser();
+      if (error || !user) {
+        alert('You must be logged in to start a session.');
+        return;
+      }
+
+      // Call Lambda via API Gateway
+      const response = await fetch('https://cw9ahgiyrl.execute-api.us-east-1.amazonaws.com/staging/launch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: user.id
+        }),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`Launch failed: ${errText}`);
+      }
+
+      const data = await response.json();
+      if (data?.ssh_command) {
+        alert(`Run this command locally:\n${data.ssh_command}\n\nThen open http://localhost:8888 in your browser.`);
+      } else {
+        alert('Session launched, but no SSH command returned.');
+      }
+
+    } catch (err) {
+      console.error(err);
+      alert('Error starting session.');
+    }
+  });
+</script>
